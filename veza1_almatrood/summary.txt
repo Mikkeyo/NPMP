@@ -1,0 +1,2 @@
+13 cells, 0.0096 µm², 2 zones, 0 crossings, 0.545 ± 0.055 meV. cona 2
+13 cells, 1 zone, 0.621 ± 0.063 meV - cona1

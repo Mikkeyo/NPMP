@@ -1,0 +1,57 @@
+\begin{thebibliography}{7}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Lent et~al.(1993)Lent, Tougaw, Porod, and Bernstein]{lent1993}
+Craig~S. Lent, P.~Douglas Tougaw, Wolfgang Porod, and Gary~H. Bernstein.
+\newblock Quantum cellular automata.
+\newblock \emph{Nanotechnology}, 4\penalty0 (1):\penalty0 49--57, 1993.
+\newblock \doi{10.1088/0957-4484/4/1/004}.
+
+\bibitem[Lent and Tougaw(1997)]{lent1997}
+Craig~S. Lent and P.~Douglas Tougaw.
+\newblock A device architecture for computing with quantum dots.
+\newblock \emph{Proceedings of the IEEE}, 85\penalty0 (4):\penalty0 541--557,
+  1997.
+\newblock \doi{10.1109/5.573740}.
+
+\bibitem[Sill~Torres et~al.(2018)Sill~Torres, Wille, Niemann, and
+  Drechsler]{silltorres2018}
+Frank Sill~Torres, Robert Wille, Philipp Niemann, and Rolf Drechsler.
+\newblock An energy-aware model for the logic synthesis of quantum-dot cellular
+  automata.
+\newblock \emph{IEEE Transactions on Computer-Aided Design of Integrated
+  Circuits and Systems}, 37\penalty0 (12):\penalty0 3031--3041, 2018.
+\newblock \doi{10.1109/TCAD.2018.2789782}.
+
+\bibitem[Almatrood et~al.(2021)Almatrood, George, and Singh]{g28:almatrood2021}
+Amjad Almatrood, Alex~K. George, and Harpreet Singh.
+\newblock Low-power multiplexer structures targeting efficient {QCA}
+  nanotechnology circuit designs.
+\newblock \emph{Electronics}, 10\penalty0 (16):\penalty0 1885, 2021.
+\newblock \doi{10.3390/electronics10161885}.
+
+\bibitem[Naji~Asfestani and Rasouli~Heikalabad(2017)]{g28:asfestani2017}
+Mazaher Naji~Asfestani and Saeed Rasouli~Heikalabad.
+\newblock A unique structure for the multiplexer in quantum-dot cellular
+  automata to create a revolution in design of nanostructures.
+\newblock \emph{Physica B: Condensed Matter}, 512:\penalty0 91--99, 2017.
+\newblock \doi{10.1016/j.physb.2017.02.028}.
+
+\bibitem[AlKaldy et~al.(2020)AlKaldy, Majeed, Zainal, and Nor]{g28:alkaldy2020}
+Esam AlKaldy, Ali~H. Majeed, Mohd Shamian~bin Zainal, and Danial Bin~MD Nor.
+\newblock Optimum multiplexer design in quantum-dot cellular automata.
+\newblock \emph{Indonesian Journal of Electrical Engineering and Computer
+  Science}, 17\penalty0 (1):\penalty0 148--155, 2020.
+\newblock \doi{10.11591/ijeecs.v17.i1.pp148-155}.
+
+\bibitem[Sill~Torres()]{g28:qcadesignere}
+Frank Sill~Torres.
+\newblock {QCADesigner-E}: {QCADesigner} with energy dissipation estimation.
+\newblock URL \url{https://github.com/FSillT/QCADesigner-E}.
+\newblock Uporabljena različica 2.2.
+
+\end{thebibliography}

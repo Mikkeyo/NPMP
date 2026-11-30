@@ -1,0 +1,347 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Skupina28/main.tex
+% Analiza energijske učinkovitosti multiplekserjev v QCA
+%
+% Novi viri (ključi g28:) so na koncu skupne datoteke references.bib.
+% Vse številke v tabelah izračuna scripts/analiza.py,
+% grafe izriše scripts/grafi.py, izreze posnetkov pa scripts/slike.py.
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\graphicspath{{Skupina28/img/}}
+
+\title{Analiza energijske učinkovitosti multiplekserjev v QCA}
+\author{Naum Spasev}
+\maketitle
+
+\abstract{V poglavju preverjam, ali ima multiplekser 2:1 v tehnologiji QCA z najmanj celicami tudi najmanjšo disipacijo energije. V orodju QCADesigner-E sem pod enakimi pogoji simuliral pet objavljenih izvedb iz treh člankov, vsako z eno in z dvema urinima conama, in pri tem natančno ponovil vse objavljene vrednosti energije. Izvedbi z najmanj celicami sta se izkazali za energijsko najslabši, najvarčnejša izvedba pa ima največ celic in disipira 2,7-krat manj energije. Disipacija je bolj odvisna od razporeditve celic kot od njihovega števila, zato število celic ni dobro merilo energijske učinkovitosti vezij QCA.}
+
+
+\section{Uvod}
+\label{g28:sec:uvod}
+
+Kvantni celični avtomati (angl.\ quantum-dot cellular automata, QCA) so ena od predlaganih nanoelektronskih platform, ki bi lahko nadomestile tranzistorje CMOS~\cite{lent1993}. Osnovni gradnik je celica s štirimi kvantnimi pikami v ogliščih kvadrata in dvema prostima elektronoma. Zaradi Coulombovega odboja elektrona zasedeta nasprotno diagonalo, zato ima celica dve stabilni stanji s polarizacijo $P = -1$ (logična 0) in $P = +1$ (logična 1), kot kaže slika~\ref{g28:fig:osnove}a. Celica prevzame polarizacijo sosednjih celic: vrsta celic deluje kot vodilo, diagonalno postavljena celica kot negator, tri vhodne celice ob skupni osrednji celici pa kot majoritetna vrata $M(A, B, C) = AB + AC + BC$.
+
+Tok podatkov uravnava ura, ki dviguje in spušča tunelske pregrade v celicah. Vsaka celica pripada eni od štirih urinih con, ki so med seboj zamaknjene za četrt periode. Vsaka cona gre zaporedno skozi štiri faze: preklop (angl.\ switch), držanje (hold), sproščanje (release) in mirovanje (relax)~\cite{lent1997}, kot kaže slika~\ref{g28:fig:osnove}c. Celica v fazi preklopa prevzame novo stanje, v fazi držanja pa poganja celice naslednje cone. Zakasnitev vezja zato merimo v urinih conah: ena cona je četrt urinega cikla. Cone lahko načrtovalec dodeli celicam prosto (ad hoc) ali po strukturirani urini shemi.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.42\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.55]
+  \foreach \ox/\pa/\pb/\lab/\lgc in {0/{(0.5,1.5)}/{(1.5,0.5)}/{$P=-1$}/{logična 0}, 3.2/{(0.5,0.5)}/{(1.5,1.5)}/{$P=+1$}/{logična 1}} {
+    \begin{scope}[xshift=\ox cm]
+      \draw[thick] (0,0) rectangle (2,2);
+      \foreach \tocka in {(0.5,0.5),(1.5,0.5),(0.5,1.5),(1.5,1.5)} \draw \tocka circle (0.3);
+      \fill \pa circle (0.3);
+      \fill \pb circle (0.3);
+      \node[below] at (1,-0.05) {\footnotesize \lab};
+      \node[below] at (1,-0.75) {\footnotesize \lgc};
+    \end{scope}
+  }
+\end{tikzpicture}
+\caption{Polarizacija celice.}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.54\textwidth}
+\centering
+\begin{tikzpicture}[scale=0.55]
+  \draw[thick] (0,0) -- (0,3.2) -- (1.6,2.5) -- (1.6,0.7) -- cycle;
+  \node at (0.8,1.6) {\footnotesize MUX};
+  \draw (-0.8,2.4) -- (0,2.4) node[pos=0,left] {\footnotesize $I_0$};
+  \draw (-0.8,0.8) -- (0,0.8) node[pos=0,left] {\footnotesize $I_1$};
+  \draw (0.8,-0.8) -- (0.8,0.35) node[pos=0,below] {\footnotesize $S$};
+  \draw (1.6,1.6) -- (2.4,1.6) node[right] {\footnotesize $F$};
+  \node[right] at (3.3,1.4) {\footnotesize
+    \begin{tabular}{cc}
+      \toprule
+      $S$ & $F$ \\
+      \midrule
+      0 & $I_0$ \\
+      1 & $I_1$ \\
+      \bottomrule
+    \end{tabular}};
+\end{tikzpicture}
+\caption{Multiplekser 2:1 in njegova pravilnostna tabela.}
+\end{subfigure}
+
+\vspace{1.5ex}
+\begin{subfigure}{\textwidth}
+\centering
+\begin{tikzpicture}[xscale=1.1, yscale=0.42]
+  \foreach \zn in {0,1,2,3} {
+    \begin{scope}[yshift=-\zn*1.6cm]
+      \node[left] at (0,0.5) {\footnotesize Clock \zn};
+      \draw[gray!60] (0,0) -- (6,0);
+      \begin{scope}
+        \clip (0,-0.2) rectangle (6,1.2);
+        \draw[thick] plot coordinates {(\zn-4,0) (\zn-3,1) (\zn-2,1) (\zn-1,0) (\zn,0) (\zn+1,1) (\zn+2,1) (\zn+3,0) (\zn+4,0) (\zn+5,1) (\zn+6,1) (\zn+7,0) (\zn+8,0)};
+      \end{scope}
+    \end{scope}
+  }
+  \foreach \tx in {1,...,5} \draw[gray!50, densely dotted] (\tx,1.4) -- (\tx,-4.9);
+  \foreach \tx/\fz in {0.5/Switch, 1.5/Hold, 2.5/Release, 3.5/Relax} \node[above] at (\tx,1.15) {\scriptsize \fz};
+\end{tikzpicture}
+\caption{Štiri urine cone, med seboj zamaknjene za četrt periode, in faze ene periode.}
+\end{subfigure}
+\caption{Osnove QCA in multiplekserja: (a) celica s štirimi kvantnimi pikami (polne pike so elektroni), (b) multiplekser 2:1, (c) urine cone. Visoka vrednost ure pomeni visoke tunelske pregrade, torej polarizirano celico.}
+\label{g28:fig:osnove}
+\end{figure}
+
+Ena glavnih obljub QCA je majhna poraba energije, saj procesiranje ne potrebuje električnega toka. Porabo vezja lahko izračunamo z orodjem QCADesigner-E~\cite{silltorres2018}, ki med simulacijo računa energijo, ki jo vezje v vsakem urinem ciklu odda okolici.
+
+Multiplekser 2:1 (slika~\ref{g28:fig:osnove}b) glede na izbirni vhod $S$ na izhod prenese enega od podatkovnih vhodov:
+\begin{equation}
+F = \overline{S}\, I_0 + S\, I_1 .
+\label{g28:eq:mux}
+\end{equation}
+V QCA je zanimiv, ker z ustrezno izbiro vhodov iz njega dobimo vse dvovhodne logične funkcije~\cite{g28:almatrood2021}. Klasične izvedbe po enačbi~\eqref{g28:eq:mux} so zgrajene iz treh majoritetnih vrat in negatorja in imajo več kot 20 celic~\cite{g28:almatrood2021}. Novejše izvedbe ne sledijo Boolovi funkciji, temveč izkoriščajo neposredno interakcijo celic. Naji Asfestani in Rasouli Heikalabad~\cite{g28:asfestani2017} sta predstavila multiplekser z 12 celicami, AlKaldy et al.~\cite{g28:alkaldy2020} dve postavitvi z 11 celicami, Almatrood et al.~\cite{g28:almatrood2021} pa dve izvedbi s 13 celicami. AlKaldy et al.\ so z orodjem QCAPro ocenili, da imata njihovi manjši postavitvi tudi manjšo porabo. Almatrood et al.\ pa so z orodjem QCADesigner-E ugotovili, da imata njihovi večji izvedbi najmanjšo disipacijo med vsemi primerjanimi. Odprto ostaja, ali je število celic dober pokazatelj porabe, če vse izvedbe simuliramo pod enakimi pogoji.
+
+\begin{svgraybox}
+\textbf{Raziskovalno vprašanje.} Ali ima multiplekser 2:1 z najmanj celicami tudi najmanjšo disipacijo energije, če vse izvedbe simuliramo z enakimi parametri?
+
+\textbf{Pričakovani rezultat.} Izvedba z najmanj celicami bo energijsko najučinkovitejša.
+\end{svgraybox}
+
+V razdelku~\ref{g28:sec:metode} opišem orodje, nastavitve, izbrane izvedbe in potek poskusov. V razdelku~\ref{g28:sec:rezultati} predstavim logično delovanje, ponovitev objavljenih vrednosti in primerjavo izvedb. V razdelku~\ref{g28:sec:razprava} odgovorim na raziskovalno vprašanje.
+
+
+\section{Metode}
+\label{g28:sec:metode}
+
+\subsection{Orodja in nastavitve}
+\label{g28:sec:orodja}
+
+Vse izvedbe sem narisal in simuliral v orodju QCADesigner-E~2.2~\cite{silltorres2018, g28:qcadesignere} v operacijskem sistemu Windows. Vse nastavitve v tabeli~\ref{g28:tab:parametri} so privzete vrednosti QCADesigner-E~2.2 in so enake nastavitvam v tabeli~2 članka~\cite{g28:almatrood2021}. Datoteke \texttt{.qca}, surovi izpisi in posnetki zaslona so v repozitoriju projekta\footnote{[povezava do repozitorija]}.
+
+\begin{table}[htbp]
+\caption{Parametri simulacije v QCADesigner-E~2.2 (privzete vrednosti, enake kot v~\cite{g28:almatrood2021}).}
+\label{g28:tab:parametri}
+\centering
+\begin{tabular}{ll}
+\toprule
+Parameter & Vrednost \\
+\midrule
+simulacijski model & koherenčni vektor z energijo \\
+vrsta simulacije & \texttt{Exhaustive} \\
+temperatura & \SI{1}{\kelvin} \\
+relaksacijski čas & \SI{1e-15}{\second} \\
+urina perioda, perioda vhodov & \SI{4e-12}{\second} \\
+časovni korak & \SI{1e-16}{\second} \\
+skupni čas simulacije & \SI{5e-11}{\second} \\
+ura visoko / nizko & \SI{9.8e-22}{\joule} / \SI{3.8e-23}{\joule} \\
+oblika ure & Gaussova, naklon \SI{1e-12}{\second}, zamik 0 \\
+radij vpliva & \SI{80}{\nano\metre} \\
+relativna dielektričnost & \num{12.9} \\
+razmik med plastmi & \SI{11.5}{\nano\metre} \\
+velikost celice, premer pike & \num{18} $\times$ \SI{18}{\nano\metre}, \SI{5}{\nano\metre} \\
+razdalja med središči celic & \SI{20}{\nano\metre} \\
+Eulerjeva metoda, naključni vrstni red, ničenje vhodov & vklopljeno \\
+urina shema & ad hoc (1 ali 2 coni) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Izbrane izvedbe}
+\label{g28:sec:izvedbe}
+
+Izbral sem pet enoplastnih izvedb multiplekserja 2:1 iz treh člankov (slika~\ref{g28:fig:postavitve}, tabela~\ref{g28:tab:izvedbe}). Vse so zasnovane ad hoc, na podlagi neposredne interakcije celic in brez majoritetnih vrat. Avtorji so urine cone dodelili prosto, ne po strukturirani shemi. Izvedbe so majhne in imajo le eno ali dve coni, zato sem to razporeditev ohranil.
+
+\begin{itemize}
+\item \textbf{MUX1 in MUX2}~\cite{g28:almatrood2021} sta kvadratni strukturi s 13 celicami. Obroč osmih celic ima na levi konstantno celico in vhod, zgoraj in desno pa druga dva vhoda. MUX1 ima konstanto $-1$, MUX2 pa $+1$ in zamenjana vhoda $I_0$ in $I_1$. V izvirni izvedbi je izhodna celica v Clock~1, ostale celice pa v Clock~0; avtorji poročajo tudi vrednosti za eno cono.
+\item \textbf{Asfestani}~\cite{g28:asfestani2017} ima 12 celic, dve konstantni celici ($-1$ zgoraj, $+1$ spodaj), izbirni vhod na levi, izhod na desni in prazno središče. Vse celice so v eni coni. Avtorja sta vezje preverila v QCADesigner~2.0.3 z obema modeloma in radijem vpliva \SI{65}{\nano\metre}. Energijo sta z orodjem QCAPro ocenila le za multiplekser 8:1.
+\item \textbf{AlKaldy L1 in L2}~\cite{g28:alkaldy2020} (sliki~8b in~8c v članku) imata po 11 celic, eno konstanto $-1$ in vse celice v eni coni. Avtorji so ju preverili v QCADesigner~2.0.3 s privzetimi nastavitvami in energijo ocenili z orodjem QCAPro. Almatrood et al.~\cite{g28:almatrood2021} navajajo, da z eno cono v modelu koherenčnega vektorja nista delovali, zato so ju simulirali z izhodom v drugi coni (njihovi oznaki [13](b) in [13](c)).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[b]{0.31\textwidth}
+\centering
+\includegraphics[width=\textwidth]{postavitev_mux1}
+\caption{MUX1~\cite{g28:almatrood2021}}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.31\textwidth}
+\centering
+\includegraphics[width=\textwidth]{postavitev_mux2}
+\caption{MUX2~\cite{g28:almatrood2021}}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.31\textwidth}
+\centering
+\includegraphics[width=\textwidth]{postavitev_asfestani}
+\caption{Asfestani~\cite{g28:asfestani2017}}
+\end{subfigure}
+
+\vspace{1ex}
+\begin{subfigure}[b]{0.31\textwidth}
+\centering
+\includegraphics[width=\textwidth]{postavitev_alkaldy_l1}
+\caption{AlKaldy L1~\cite{g28:alkaldy2020}}
+\end{subfigure}
+\hspace{0.04\textwidth}
+\begin{subfigure}[b]{0.31\textwidth}
+\centering
+\includegraphics[width=\textwidth]{postavitev_alkaldy_l2}
+\caption{AlKaldy L2~\cite{g28:alkaldy2020}}
+\end{subfigure}
+\caption{Prerisane postavitve v QCADesigner-E. Modre celice so vhodi, rumene izhodi, oranžne konstante, zelene navadne celice v Clock~0. Izhodna celica je rumena ne glede na urino cono.}
+\label{g28:fig:postavitve}
+\end{figure}
+
+\begin{table}[htbp]
+\caption{Objavljene lastnosti izbranih izvedb in orodja, s katerimi so jih avtorji ovrednotili.}
+\label{g28:tab:izvedbe}
+\centering
+\small
+\begin{tabular}{lrrrll}
+\toprule
+Izvedba & Celice & Površina & Cone & Simulator & Energija \\
+ & & [\si{\micro\metre\squared}] & & & \\
+\midrule
+MUX1, MUX2~\cite{g28:almatrood2021} & 13 & 0,01 & 2 & QCADesigner-E & QCADesigner-E \\
+Asfestani~\cite{g28:asfestani2017} & 12 & 0,01 & 1 & QCADesigner 2.0.3 & QCAPro (le 8:1) \\
+AlKaldy L1, L2~\cite{g28:alkaldy2020} & 11 & 0,01 & 1 & QCADesigner 2.0.3 & QCAPro \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Zasnova poskusov}
+\label{g28:sec:poskusi}
+
+Pri vseh izvedbah sem upošteval ista pravila:
+\begin{enumerate}
+\item \textbf{Vrstni red vhodov.} Vhode sem vedno postavil v vrstnem redu $S$, $I_1$, $I_0$. Tako se $S$ spreminja najhitreje, kombinacije pa si sledijo kot $I_0 I_1 S = 000, 001, \ldots, 111$, enako kot v tabeli~3 članka~\cite{g28:almatrood2021}.
+\item \textbf{Variante.} Vsako izvedbo sem simuliral v dveh variantah: z eno urino cono (vse celice v Clock~0) in z dvema conama, kjer sem v Clock~1 premaknil le izhodno celico. To je najmanjša sprememba, ki ne premakne nobene celice; enako so Almatrood et al.\ spremenili postavitvi AlKaldy. Skupaj je to deset variant. Za Asfestani je varianta z dvema conama moja sprememba in ni objavljena.
+\item \textbf{Preverjanje.} Izhod velja za pravilnega, če ima v vsaki kombinaciji pravi predznak in absolutno vrednost polarizacije vsaj 0,5. Ponovljeni zagoni iste datoteke so dali enake izpise energije na vse izpisane decimalke.
+\end{enumerate}
+
+\subsection{Metrike}
+\label{g28:sec:metrike}
+
+Izvedbe sem primerjal s štirimi metrikami, ki so pri vrednotenju vezij QCA najpogostejše. Poudarek je na disipaciji energije:
+\begin{itemize}
+\item \textbf{Število celic} (angl.\ \emph{cell count}): vse celice v vezju, tudi vhodne, izhodne in konstantne. Manj celic pomeni manjše in preprostejše vezje.
+\item \textbf{Površina} (angl.\ \emph{area}) [\si{\micro\metre\squared}]: površina najmanjšega pravokotnika, ki zajame vse celice. Manjša površina pomeni gostejšo postavitev.
+\item \textbf{Zakasnitev} (angl.\ \emph{latency}) [cikli]: čas, ki ga signal potrebuje od vhoda do izhoda. Vsaka urina cona na poti doda četrt cikla, zato je zakasnitev pri eni coni 0,25 in pri dveh conah 0,5 cikla.
+\item \textbf{Disipacija energije} (angl.\ \emph{energy dissipation}) [\si{\milli\electronvolt}]: energija, ki jo vezje v enem urinem ciklu odda okolici. QCADesigner-E jo izpiše za vsak cikel kot $E_{\mathrm{bath}}$~\cite{silltorres2018}. V vsakem ciklu je na vhodih ena od osmih kombinacij, zato kot rezultat vzamem povprečje prvih osmih ciklov:
+\begin{equation}
+\overline{E} = \frac{1}{8}\sum_{k=0}^{7} E_{\mathrm{bath},k} .
+\label{g28:eq:energija}
+\end{equation}
+Orodje ob vsaki vrednosti izpiše tudi oceno napake, njeno povprečje pa navajam kot negotovost $\pm\delta$. Manjša disipacija pomeni varčnejše vezje.
+\end{itemize}
+Nobena izvedba nima križanj, zato te metrike ne primerjam.
+
+
+\section{Rezultati}
+\label{g28:sec:rezultati}
+
+\subsection{Logično delovanje}
+\label{g28:sec:logika}
+
+Vseh deset variant deluje pravilno. Največje absolutne vrednosti izhodne polarizacije so med 0,91 in 0,97. To velja tudi za izvirni postavitvi AlKaldy z eno cono, za kateri Almatrood et al.~\cite{g28:almatrood2021} navajajo, da ne delujeta; pri L2 z eno cono se sicer po vsakem intervalu z izhodom 1 pojavi kratek impulz napačnega predznaka (do $P \approx -0{,}38$), ki pa ne doseže meje 0,5. Slika~\ref{g28:fig:valovne} kaže valovne oblike za MUX1 z dvema conama. Zaradi ničenja vhodov imajo vhodi v delu vsakega cikla vrednost nič. Izhod $F$ ima negativen vrh v kombinacijah 000, 001, 010 in 101 ter pozitiven v kombinacijah 011, 100, 110 in 111, torej vedno vrednost izbranega vhoda: $I_0$ pri $S = 0$ in $I_1$ pri $S = 1$.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{valovne_mux1_2cone}
+\caption{Rezultat simulacije MUX1 z dvema conama: vhodi $S$, $I_1$, $I_0$, izhod $F$ ter uri Clock~0 in Clock~1. Prikazanih je prvih 2000 od 3000 vzorcev (\SI{50}{\pico\second}), ki zajamejo vseh osem kombinacij od 000 do 111.}
+\label{g28:fig:valovne}
+\end{figure}
+
+\subsection{Ponovitev objavljenih vrednosti}
+\label{g28:sec:ponovitev}
+
+Tabela~\ref{g28:tab:kombinacije} navaja disipacijo za vsako vhodno kombinacijo. Za šest variant, ki so jih objavili Almatrood et al.~\cite{g28:almatrood2021}, se vseh 48 vrednosti ujema z objavljenimi na tri decimalke, zato se ujemajo tudi povprečja. Ujemanje potrjuje, da sem postavitve, nastavitve in vrstni red vhodov ponovil enako kot avtorji. Potrjuje tudi, da sta oznaki [13](b) in [13](c) v~\cite{g28:almatrood2021} postavitvi L1 in L2 iz~\cite{g28:alkaldy2020}. Štiri variante (Asfestani z dvema conama ter izvirni postavitvi AlKaldy z eno cono) do zdaj niso bile objavljene.
+
+\begin{table}[htbp]
+\caption{Disipacija energije [\si{\milli\electronvolt}] po vhodnih kombinacijah $I_0 I_1 S$. $C$ je število urinih con, $\overline{E}$ povprečje po enačbi~\eqref{g28:eq:energija}, \enquote{Objav.} pa povprečje iz tabele~3 v~\cite{g28:almatrood2021}. Pri vseh šestih objavljenih variantah je razlika vseh osmih vrednosti 0,000.}
+\label{g28:tab:kombinacije}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{lcrrrrrrrrrr}
+\toprule
+Izvedba & $C$ & 000 & 001 & 010 & 011 & 100 & 101 & 110 & 111 & $\overline{E}$ & Objav. \\
+\midrule
+MUX1 & 1 & 0,347 & 0,193 & 0,327 & 0,783 & 0,542 & 1,326 & 0,443 & 1,003 & 0,621 & 0,621 \\
+MUX1 & 2 & 0,328 & 0,175 & 0,307 & 0,649 & 0,409 & 1,278 & 0,328 & 0,889 & 0,545 & 0,545 \\
+MUX2 & 1 & 0,607 & 0,522 & 0,490 & 0,201 & 1,327 & 0,612 & 0,194 & 0,483 & 0,554 & 0,554 \\
+MUX2 & 2 & 0,492 & 0,407 & 0,356 & 0,180 & 1,278 & 0,479 & 0,176 & 0,465 & 0,479 & 0,479 \\
+Asfestani & 1 & 0,743 & 0,845 & 0,508 & 0,638 & 0,719 & 0,876 & 0,688 & 0,878 & 0,737 & 0,737 \\
+Asfestani & 2 & 0,722 & 0,824 & 0,492 & 0,623 & 0,691 & 0,848 & 0,667 & 0,857 & 0,715 & -- \\
+AlKaldy L1 & 1 & 0,377 & 0,224 & 0,358 & 1,645 & 0,962 & 1,145 & 0,841 & 1,321 & 0,859 & -- \\
+AlKaldy L1 & 2 & 0,361 & 0,208 & 0,340 & 1,581 & 0,904 & 1,102 & 0,785 & 1,265 & 0,818 & 0,818 \\
+AlKaldy L2 & 1 & 1,089 & 1,527 & 1,042 & 1,756 & 0,653 & 2,189 & 1,140 & 2,004 & 1,425 & -- \\
+AlKaldy L2 & 2 & 1,076 & 1,515 & 1,029 & 1,488 & 0,418 & 2,170 & 0,907 & 1,764 & 1,296 & 1,296 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Disipacija je močno odvisna od vhodne kombinacije. Pri MUX1 z dvema conama se giblje od \SI{0.175}{\milli\electronvolt} (001) do \SI{1.278}{\milli\electronvolt} (101), torej za faktor 7. Najbolj enakomerna je izvedba Asfestani (od \num{0.49} do \SI{0.88}{\milli\electronvolt}), največjo posamezno vrednost pa ima AlKaldy L2 z eno cono v kombinaciji 101 (\SI{2.189}{\milli\electronvolt}).
+
+\subsection{Primerjava izvedb}
+\label{g28:sec:primerjava}
+
+Tabela~\ref{g28:tab:metrike} povzema metrike vseh desetih variant, slika~\ref{g28:fig:povprecje} pa primerja povprečno disipacijo. Pri obeh razporeditvah con je vrstni red enak: MUX2 $<$ MUX1 $<$ Asfestani $<$ AlKaldy L1 $<$ AlKaldy L2. Izvedbi z najmanj celicami imata torej največjo disipacijo. Pri dveh conah AlKaldy L2 disipira 2,7-krat več kot MUX2, AlKaldy L1 pa \SI{50}{\percent} več kot MUX1, čeprav ima za \SI{21}{\percent} manjšo površino.
+
+\begin{table}[htbp]
+\caption{Metrike vseh variant. Energija je izračunana po enačbi~\eqref{g28:eq:energija}.}
+\label{g28:tab:metrike}
+\centering
+\small
+\begin{tabular}{lcrrrr}
+\toprule
+Izvedba & Cone & Celice & Površina & Zakasnitev & Energija \\
+ & & & [\si{\micro\metre\squared}] & [cikli] & [\si{\milli\electronvolt}] \\
+\midrule
+MUX1~\cite{g28:almatrood2021} & 1 & 13 & 0,0096 & 0,25 & $0{,}621 \pm 0{,}063$ \\
+ & 2 & 13 & 0,0096 & 0,50 & $0{,}545 \pm 0{,}055$ \\
+MUX2~\cite{g28:almatrood2021} & 1 & 13 & 0,0096 & 0,25 & $0{,}554 \pm 0{,}055$ \\
+ & 2 & 13 & 0,0096 & 0,50 & $\mathbf{0{,}479 \pm 0{,}047}$ \\
+Asfestani~\cite{g28:asfestani2017} & 1 & 12 & 0,0096 & 0,25 & $0{,}737 \pm 0{,}078$ \\
+ & 2 & 12 & 0,0096 & 0,50 & $0{,}715 \pm 0{,}076$ \\
+AlKaldy L1~\cite{g28:alkaldy2020} & 1 & 11 & 0,0076 & 0,25 & $0{,}859 \pm 0{,}091$ \\
+ & 2 & 11 & 0,0076 & 0,50 & $0{,}818 \pm 0{,}087$ \\
+AlKaldy L2~\cite{g28:alkaldy2020} & 1 & 11 & 0,0076 & 0,25 & $1{,}425 \pm 0{,}154$ \\
+ & 2 & 11 & 0,0076 & 0,50 & $1{,}296 \pm 0{,}140$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{energija_povprecje}
+\caption{Povprečna disipacija energije za vseh pet izvedb z eno in z dvema urinima conama. Črte napak so ocena napake $\delta$, ki jo izračuna QCADesigner-E.}
+\label{g28:fig:povprecje}
+\end{figure}
+
+Premik izhodne celice v Clock~1 zmanjša disipacijo pri vseh petih izvedbah, za ceno četrt cikla daljše zakasnitve. Zmanjšanje je \SI{12.1}{\percent} pri MUX1, \SI{13.6}{\percent} pri MUX2, \SI{2.9}{\percent} pri Asfestani, \SI{4.7}{\percent} pri AlKaldy L1 in \SI{9.1}{\percent} pri AlKaldy L2. Pri AlKaldy L2 je prihranek zbran v štirih kombinacijah z izhodom 1: 011 (\SI{-15}{\percent}), 100 (\SI{-36}{\percent}), 110 (\SI{-20}{\percent}) in 111 (\SI{-12}{\percent}). V ostalih kombinacijah se disipacija spremeni za približno \SI{1}{\percent}.
+
+
+\section{Razprava}
+\label{g28:sec:razprava}
+
+\textbf{Hipoteza ne drži.} Izvedbi z najmanj celicami (AlKaldy L1 in L2, 11 celic) imata največjo disipacijo, izvedbi z največ celicami (MUX1 in MUX2, 13 celic) pa najmanjšo. Razlog se dobro vidi pri MUX1 in AlKaldy L1 (sliki~\ref{g28:fig:postavitve}a in~d), ki imata skoraj enako obliko: obroč celic okrog praznega središča. Pri MUX1 sta konstanta in vhod $I_0$ pritrjena na obroč od zunaj, pri L1 pa nadomestita levi oglišči obroča. To prihrani dve celici in \SI{21}{\percent} površine, a poveča disipacijo za \SI{50}{\percent}. Domnevam, da pri MUX1 oglišči obroča preklapljata postopno, pri L1 pa konstanta in vhod neposredno silita sosednje celice v preklop. Tudi L2 se od L1 razlikuje le po zamenjanih položajih vhoda $S$ in konstante, pa disipira \SI{58}{\percent} več. Disipacija je torej odvisna od tega, katere celice so si sosednje, ne le od njihovega števila.
+
+\textbf{Primerjava z objavljenimi rezultati.} Ker sem vse objavljene vrednosti iz QCADesigner-E ponovil natančno, so rezultati tega orodja primerljivi med članki, če so znani parametri in vrstni red vhodov. Moje meritve potrjujejo trditev Almatrood et al.~\cite{g28:almatrood2021}, da sta MUX1 in MUX2 varčnejša od izvedbe Asfestani. Ta primerjava sicer postavlja izvedbi z dvema conama ob izvedbo z eno, a prednost ostane tudi pri enakem številu con. Trditev AlKaldy et al.~\cite{g28:alkaldy2020}, da sta njihovi postavitvi varčnejši od izvedbe Asfestani, pa v QCADesigner-E ne velja. Avtorji so porabo ocenili z drugim orodjem (QCAPro), zato njihove vrednosti z mojimi niso neposredno primerljive.
+
+\textbf{Druga urina cona.} Premik izhoda v Clock~1 je zmanjšal disipacijo pri vseh petih izvedbah. Izhodna celica se tako polarizira šele, ko je preostanek vezja že v fazi držanja, zato preklopi bolj postopno. Cena je četrt cikla daljša zakasnitev.
+
+\textbf{Omejitve.} Primerjal sem le pet izvedb iz treh člankov, zato so ugotovljeni trendi le nakazani. Vse simulacije so pri \SI{1}{\kelvin} in z radijem vpliva \SI{80}{\nano\metre}, vpliva temperature in radija pa nisem preučil. Multiplekserje sem simuliral posamično z idealnimi vhodi; v večjem vezju jih poganjajo druge celice, kar lahko spremeni disipacijo. Površine se razlikujejo od objavljenih (\SI{0.01}{\micro\metre\squared}), ker so v člankih zaokrožene.
+
+
+\section{Zaključek}
+\label{g28:sec:zakljucek}
+
+V orodju QCADesigner-E sem pod enakimi pogoji simuliral pet objavljenih izvedb multiplekserja 2:1 v desetih variantah. Vseh 48 objavljenih vrednosti iz QCA\-Designer-E sem ponovil natančno, kar kaže, da so rezultati tega orodja ponovljivi, če članki navedejo parametre in vrstni red vhodov. Izvedbe z manj celicami niso varčnejše: izvedbi z 11 celicami pri dveh conah disipirata \num{1.5}- do 2,7-krat več energije kot izvedbi s 13 celicami. Disipacija je odvisna od razporeditve celic. Premik izhoda v drugo urino cono zmanjša disipacijo pri vseh izvedbah, za ceno četrt cikla zakasnitve.
+
+Delo bi nadaljeval na dva načina: z multiplekserji 4:1, sestavljenimi iz izmerjenih izvedb 2:1, in s ponovitvijo meritev pri več temperaturah in radijih vpliva.
+
+
+\section*{Doprinosi avtorjev}
+
+To seminarsko delo sem napisal popolnoma sam. Vse simulacije sem sam izvedel v grafičnem vmesniku QCADesigner-E.
+
+\section*{Izjava o uporabi generativne umetne inteligence}
+
+Za to delo sem uporabil orodje Claude. Pomagalo mi je razumeti program QCADesigner-E, oblikovati poglavje in lektorirati besedilo v \LaTeX{}. 
